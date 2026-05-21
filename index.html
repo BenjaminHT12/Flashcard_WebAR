@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>WebAR Flashcard – Fruits & Vegetables</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Baloo+2:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root {
+  --apple:  #e63946;
+  --banana: #f4c400;
+  --carrot: #f77f00;
+  --grape:  #7b2d8b;
+  --broc:   #2d6a4f;
+  --bg:     #f0f7ee;
+  --card-r: 22px;
+  --shadow: 0 8px 32px rgba(0,0,0,0.10);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Nunito', sans-serif;
+  background: var(--bg);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Decorative background blobs ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 600px 400px at 10% 20%, rgba(230,57,70,0.07) 0%, transparent 70%),
+    radial-gradient(ellipse 500px 500px at 90% 80%, rgba(123,45,139,0.07) 0%, transparent 70%),
+    radial-gradient(ellipse 400px 300px at 50% 50%, rgba(45,106,79,0.05) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* ── HEADER ── */
+header {
+  position: relative; z-index: 10;
+  background: #fff;
+  border-bottom: 2px solid rgba(0,0,0,0.06);
+  padding: 0 28px;
+  display: flex; align-items: center; gap: 16px;
+  height: 72px;
+  box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+}
+.header-logo {
+  width: 46px; height: 46px;
+  background: linear-gradient(135deg, #2d6a4f, #52b788);
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(45,106,79,0.3);
+}
+.header-text h1 {
+  font-family: 'Baloo 2', cursive;
+  font-size: 20px; font-weight: 800;
+  color: #1a1a2e; line-height: 1.1;
+}
+.header-text p {
+  font-size: 12px; color: #6c757d; font-weight: 600;
+  margin-top: 1px;
+}
+.header-badge {
+  margin-left: auto;
+  background: linear-gradient(135deg,#2d6a4f,#52b788);
+  color: #fff; font-size: 11px; font-weight: 700;
+  padding: 5px 12px; border-radius: 20px;
+  letter-spacing: 0.5px;
+}
+
+/* ── TAB NAV ── */
+.tab-nav {
+  position: relative; z-index: 10;
+  display: flex; gap: 0;
+  background: #fff;
+  border-bottom: 2px solid rgba(0,0,0,0.07);
+  padding: 0 28px;
+}
+.tab-btn {
+  padding: 14px 22px;
+  border: none; background: transparent;
+  font-family: 'Nunito', sans-serif;
+  font-size: 14px; font-weight: 700;
+  color: #9ca3af; cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: all .25s; display: flex; align-items: center; gap: 7px;
+}
+.tab-btn.active { color: #2d6a4f; border-bottom-color: #2d6a4f; }
+.tab-btn:hover:not(.active) { color: #1a1a2e; }
+.tab-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: currentColor; opacity: 0.5;
+}
+.tab-btn.active .tab-dot { opacity: 1; }
+
+/* ── PANELS ── */
+.panel { display: none; position: relative; z-index: 1; }
+.panel.active { display: block; }
+
+/* ── AR PANEL ── */
+#ar-panel {
+  display: none; position: relative;
+  height: calc(100vh - 130px); background: #000;
+}
+#ar-panel.active { display: block; }
+a-scene { width: 100%; height: 100%; }
+
+#ar-status {
+  position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,255,255,0.92); color: #1a1a2e;
+  border-radius: 24px; padding: 8px 20px;
+  font-size: 13px; font-weight: 700;
+  z-index: 100; white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  backdrop-filter: blur(10px);
+}
+
+/* ── Info card (overlay) ── */
+#ar-info {
+  position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+  min-width: 300px; max-width: 360px;
+  background: rgba(255,255,255,0.96);
+  border-radius: 20px;
+  padding: 20px 22px;
+  display: none; z-index: 100;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.2);
+  backdrop-filter: blur(16px);
+  animation: slideUp .3s ease;
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+.ar-food-header {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 14px;
+}
+.ar-food-emoji {
+  width: 56px; height: 56px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 32px; flex-shrink: 0;
+}
+.ar-food-names h2 {
+  font-family: 'Baloo 2', cursive;
+  font-size: 20px; font-weight: 800; color: #1a1a2e; line-height: 1.1;
+}
+.ar-food-names span { font-size: 13px; color: #6c757d; font-weight: 600; }
+.ar-nutrition-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ar-nut-chip {
+  background: #f8f9fa; border-radius: 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--chip-color, #2d6a4f);
+}
+.ar-nut-chip .label { font-size: 11px; color: #6c757d; font-weight: 600; }
+.ar-nut-chip .value { font-size: 15px; font-weight: 800; color: #1a1a2e; }
+.ar-fun-fact {
+  margin-top: 12px; padding: 10px 12px;
+  background: #f0f7ee; border-radius: 10px;
+  font-size: 12px; font-weight: 600; color: #2d6a4f; line-height: 1.5;
+}
+
+/* ── FLASHCARD PANEL ── */
+#cards-panel { padding: 28px; }
+.panel-header { margin-bottom: 24px; }
+.panel-header h2 {
+  font-family: 'Baloo 2', cursive;
+  font-size: 26px; font-weight: 800; color: #1a1a2e;
+}
+.panel-header p { font-size: 14px; color: #6c757d; margin-top: 4px; font-weight: 600; }
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.food-card {
+  background: #fff;
+  border-radius: var(--card-r);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  transition: transform .25s, box-shadow .25s;
+  cursor: default;
+  border: 2px solid transparent;
+}
+.food-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 20px 48px rgba(0,0,0,0.14);
+}
+
+.card-top {
+  height: 160px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.card-top::before {
+  content: '';
+  position: absolute; inset: -30%;
+  background: radial-gradient(circle, rgba(255,255,255,0.25) 0%, transparent 70%);
+}
+.card-emoji { font-size: 72px; line-height: 1; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.15)); }
+.card-marker-badge {
+  position: absolute; top: 10px; right: 10px;
+  background: rgba(255,255,255,0.3);
+  border-radius: 8px; padding: 3px 8px;
+  font-size: 11px; font-weight: 700; color: #fff;
+  backdrop-filter: blur(4px);
+}
+
+.card-body { padding: 16px 18px 18px; }
+.card-name-en {
+  font-family: 'Baloo 2', cursive;
+  font-size: 20px; font-weight: 800; color: #1a1a2e;
+}
+.card-name-id { font-size: 13px; color: #6c757d; font-weight: 600; margin-bottom: 12px; }
+
+.nut-list { display: flex; flex-direction: column; gap: 6px; }
+.nut-row {
+  display: flex; justify-content: space-between; align-items: center;
+}
+.nut-label { font-size: 12px; color: #6c757d; font-weight: 600; }
+.nut-bar-wrap {
+  flex: 1; height: 6px; background: #f0f0f0;
+  border-radius: 3px; margin: 0 10px;
+  overflow: hidden;
+}
+.nut-bar {
+  height: 100%; border-radius: 3px;
+  transition: width .8s ease;
+}
+.nut-value { font-size: 12px; font-weight: 800; color: #1a1a2e; min-width: 52px; text-align: right; }
+
+.card-fun-fact {
+  margin-top: 12px; padding: 10px 12px;
+  border-radius: 10px; font-size: 12px;
+  font-weight: 600; line-height: 1.5;
+}
+
+/* card accent colors */
+.card-apple  .card-top  { background: linear-gradient(135deg,#e63946,#ff6b6b); }
+.card-apple  .nut-bar   { background: var(--apple); }
+.card-apple  .card-fun-fact { background: #fff0f1; color: var(--apple); }
+.card-apple  .card-name-en::after { content: ''; display: block; width: 32px; height: 3px; background: var(--apple); border-radius: 2px; margin-top: 3px; }
+
+.card-banana .card-top  { background: linear-gradient(135deg,#f4c400,#ffe066); }
+.card-banana .nut-bar   { background: var(--banana); }
+.card-banana .card-fun-fact { background: #fffde7; color: #b38f00; }
+.card-banana .card-name-en::after { content: ''; display: block; width: 32px; height: 3px; background: var(--banana); border-radius: 2px; margin-top: 3px; }
+
+.card-carrot .card-top  { background: linear-gradient(135deg,#f77f00,#ffb347); }
+.card-carrot .nut-bar   { background: var(--carrot); }
+.card-carrot .card-fun-fact { background: #fff4e6; color: #b35a00; }
+.card-carrot .card-name-en::after { content: ''; display: block; width: 32px; height: 3px; background: var(--carrot); border-radius: 2px; margin-top: 3px; }
+
+.card-grape  .card-top  { background: linear-gradient(135deg,#7b2d8b,#c77dff); }
+.card-grape  .nut-bar   { background: var(--grape); }
+.card-grape  .card-fun-fact { background: #f5f0ff; color: var(--grape); }
+.card-grape  .card-name-en::after { content: ''; display: block; width: 32px; height: 3px; background: var(--grape); border-radius: 2px; margin-top: 3px; }
+
+.card-broc   .card-top  { background: linear-gradient(135deg,#2d6a4f,#52b788); }
+.card-broc   .nut-bar   { background: var(--broc); }
+.card-broc   .card-fun-fact { background: #f0f7ee; color: var(--broc); }
+.card-broc   .card-name-en::after { content: ''; display: block; width: 32px; height: 3px; background: var(--broc); border-radius: 2px; margin-top: 3px; }
+
+/* ── HOW TO USE PANEL ── */
+#how-panel { padding: 28px; }
+.how-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 20px; }
+.how-card {
+  background: #fff; border-radius: 18px;
+  padding: 22px; box-shadow: var(--shadow);
+  display: flex; gap: 16px; align-items: flex-start;
+}
+.how-num {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: #2d6a4f; color: #fff;
+  font-family: 'Baloo 2', cursive; font-size: 20px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.how-text h3 { font-size: 15px; font-weight: 800; color: #1a1a2e; margin-bottom: 4px; }
+.how-text p  { font-size: 13px; color: #6c757d; font-weight: 600; line-height: 1.5; }
+
+.marker-preview {
+  margin-top: 28px; background: #fff;
+  border-radius: 18px; padding: 22px; box-shadow: var(--shadow);
+}
+.marker-preview h3 {
+  font-family: 'Baloo 2', cursive; font-size: 18px; font-weight: 800; color: #1a1a2e; margin-bottom: 4px;
+}
+.marker-preview p { font-size: 13px; color: #6c757d; font-weight: 600; margin-bottom: 18px; }
+.marker-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.marker-chip {
+  display: flex; align-items: center; gap: 8px;
+  background: #f8f9fa; border-radius: 12px; padding: 8px 14px;
+  font-size: 13px; font-weight: 700;
+}
+.marker-chip .idx {
+  width: 22px; height: 22px; border-radius: 6px;
+  background: #2d6a4f; color: #fff;
+  font-size: 11px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ── Responsive ── */
+@media (max-width: 480px) {
+  header { padding: 0 16px; height: 64px; }
+  .tab-nav { padding: 0 8px; }
+  .tab-btn { padding: 12px 14px; font-size: 13px; }
+  #cards-panel, #how-panel { padding: 18px; }
+  .cards-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card-top { height: 130px; }
+  .card-emoji { font-size: 56px; }
+  .card-body { padding: 12px 14px 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="header-logo">🥗</div>
+  <div class="header-text">
+    <h1>WebAR Flashcard</h1>
+    <p>English Vocabulary &amp; Nutrition for Young Learners</p>
+  </div>
+  <div class="header-badge">WebAR · Marker-Based</div>
+</header>
+
+<!-- ══ TAB NAV ══ -->
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('cards')">
+    <span class="tab-dot"></span> Flashcards
+  </button>
+  <button class="tab-btn" onclick="switchTab('ar')">
+    <span class="tab-dot"></span> AR Camera
+  </button>
+  <button class="tab-btn" onclick="switchTab('how')">
+    <span class="tab-dot"></span> How to Use
+  </button>
+</div>
+
+<!-- ══════════════════════════════════
+     PANEL 1: FLASHCARDS
+══════════════════════════════════ -->
+<div id="cards-panel" class="panel active">
+  <div class="panel-header">
+    <h2>🌿 5 Food Flashcards</h2>
+    <p>Learn English vocabulary and nutritional facts about fruits &amp; vegetables!</p>
+  </div>
+  <div class="cards-grid" id="cards-grid"></div>
+</div>
+
+<!-- ══════════════════════════════════
+     PANEL 2: AR CAMERA
+══════════════════════════════════ -->
+<div id="ar-panel">
+  <div id="ar-status">📷 Point camera at a flashcard marker…</div>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets/targets.mind; autoStart: true; uiLoading: yes; uiScanning: yes; uiError: yes;"
+    color-space="sRGB"
+    renderer="colorManagement: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- ── Target 0: Apple ── -->
+    <a-entity mindar-image-target="targetIndex: 0" id="target-0">
+      <a-plane position="0 0.05 0" width="0.9" height="0.9"
+        material="color:#e63946; opacity:0.15; transparent:true"></a-plane>
+      <a-text value="🍎 APPLE" color="#e63946" align="center"
+        width="2.5" position="0 0.55 0" font="sourcecodepro"
+        font-size="0.12" anchor="center"></a-text>
+      <a-text value="Apel" color="#ffffff" align="center"
+        width="2" position="0 0.38 0" font-size="0.08" anchor="center"></a-text>
+      <a-text value="Calories: 95 kcal  |  Fiber: 4g  |  Vit C: 14%" color="#ffffff"
+        align="center" width="2.8" position="0 0.18 0" font-size="0.06" anchor="center"></a-text>
+    </a-entity>
+
+    <!-- ── Target 1: Banana ── -->
+    <a-entity mindar-image-target="targetIndex: 1" id="target-1">
+      <a-plane position="0 0.05 0" width="0.9" height="0.9"
+        material="color:#f4c400; opacity:0.15; transparent:true"></a-plane>
+      <a-text value="🍌 BANANA" color="#f4c400" align="center"
+        width="2.5" position="0 0.55 0" font="sourcecodepro"
+        font-size="0.12" anchor="center"></a-text>
+      <a-text value="Pisang" color="#ffffff" align="center"
+        width="2" position="0 0.38 0" font-size="0.08" anchor="center"></a-text>
+      <a-text value="Calories: 105 kcal  |  Potassium: 422mg  |  Fiber: 3g" color="#ffffff"
+        align="center" width="2.8" position="0 0.18 0" font-size="0.06" anchor="center"></a-text>
+    </a-entity>
+
+    <!-- ── Target 2: Carrot ── -->
+    <a-entity mindar-image-target="targetIndex: 2" id="target-2">
+      <a-plane position="0 0.05 0" width="0.9" height="0.9"
+        material="color:#f77f00; opacity:0.15; transparent:true"></a-plane>
+      <a-text value="🥕 CARROT" color="#f77f00" align="center"
+        width="2.5" position="0 0.55 0" font="sourcecodepro"
+        font-size="0.12" anchor="center"></a-text>
+      <a-text value="Wortel" color="#ffffff" align="center"
+        width="2" position="0 0.38 0" font-size="0.08" anchor="center"></a-text>
+      <a-text value="Calories: 41 kcal  |  Vit A: 184%  |  Fiber: 2.8g" color="#ffffff"
+        align="center" width="2.8" position="0 0.18 0" font-size="0.06" anchor="center"></a-text>
+    </a-entity>
+
+    <!-- ── Target 3: Grape ── -->
+    <a-entity mindar-image-target="targetIndex: 3" id="target-3">
+      <a-plane position="0 0.05 0" width="0.9" height="0.9"
+        material="color:#7b2d8b; opacity:0.15; transparent:true"></a-plane>
+      <a-text value="🍇 GRAPE" color="#c77dff" align="center"
+        width="2.5" position="0 0.55 0" font="sourcecodepro"
+        font-size="0.12" anchor="center"></a-text>
+      <a-text value="Anggur" color="#ffffff" align="center"
+        width="2" position="0 0.38 0" font-size="0.08" anchor="center"></a-text>
+      <a-text value="Calories: 62 kcal  |  Vit C: 27%  |  Antioxidants: High" color="#ffffff"
+        align="center" width="2.8" position="0 0.18 0" font-size="0.06" anchor="center"></a-text>
+    </a-entity>
+
+    <!-- ── Target 4: Broccoli ── -->
+    <a-entity mindar-image-target="targetIndex: 4" id="target-4">
+      <a-plane position="0 0.05 0" width="0.9" height="0.9"
+        material="color:#2d6a4f; opacity:0.15; transparent:true"></a-plane>
+      <a-text value="🥦 BROCCOLI" color="#52b788" align="center"
+        width="2.5" position="0 0.55 0" font="sourcecodepro"
+        font-size="0.12" anchor="center"></a-text>
+      <a-text value="Brokoli" color="#ffffff" align="center"
+        width="2" position="0 0.38 0" font-size="0.08" anchor="center"></a-text>
+      <a-text value="Calories: 55 kcal  |  Vit C: 135%  |  Calcium: 4%" color="#ffffff"
+        align="center" width="2.8" position="0 0.18 0" font-size="0.06" anchor="center"></a-text>
+    </a-entity>
+  </a-scene>
+
+  <!-- Info overlay -->
+  <div id="ar-info">
+    <div class="ar-food-header">
+      <div class="ar-food-emoji" id="ov-emoji-wrap">🍎</div>
+      <div class="ar-food-names">
+        <h2 id="ov-name">Apple</h2>
+        <span id="ov-id">Apel</span>
+      </div>
+    </div>
+    <div class="ar-nutrition-grid" id="ov-nuts"></div>
+    <div class="ar-fun-fact" id="ov-fact"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     PANEL 3: HOW TO USE
+══════════════════════════════════ -->
+<div id="how-panel" class="panel">
+  <div class="panel-header">
+    <h2>📖 How to Use</h2>
+    <p>Follow these simple steps to experience the WebAR flashcard system!</p>
+  </div>
+  <div class="how-grid">
+    <div class="how-card">
+      <div class="how-num">1</div>
+      <div class="how-text">
+        <h3>Print the Markers</h3>
+        <p>Print each flashcard on A5 or A6 paper (min. 300dpi, matte finish) for best detection results.</p>
+      </div>
+    </div>
+    <div class="how-card">
+      <div class="how-num">2</div>
+      <div class="how-text">
+        <h3>Open AR Camera</h3>
+        <p>Tap the "AR Camera" tab and allow camera access when prompted by your browser.</p>
+      </div>
+    </div>
+    <div class="how-card">
+      <div class="how-num">3</div>
+      <div class="how-text">
+        <h3>Point at a Flashcard</h3>
+        <p>Hold your device 15–40 cm above the printed flashcard in good lighting conditions.</p>
+      </div>
+    </div>
+    <div class="how-card">
+      <div class="how-num">4</div>
+      <div class="how-text">
+        <h3>Learn &amp; Explore!</h3>
+        <p>Watch the 2D overlay appear with the food name and nutrition info. Learn while having fun!</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="marker-preview">
+    <h3>📋 Marker Index Reference</h3>
+    <p>Each flashcard image corresponds to a marker index used by the AR system.</p>
+    <div class="marker-chips" id="marker-chips"></div>
+  </div>
+</div>
+
+<!-- ══ JAVASCRIPT ══ -->
+<script>
+/* ── Food data ── */
+const foods = [
+  {
+    id: 0, en: "Apple", id_name: "Apel", emoji: "🍎",
+    color: "#e63946", lightBg: "#fff0f1", cls: "card-apple",
+    nutrients: [
+      { label:"Calories",   value:"95 kcal",  pct:38 },
+      { label:"Fiber",      value:"4 g",       pct:55 },
+      { label:"Vitamin C",  value:"14%",       pct:14 },
+      { label:"Sugar",      value:"19 g",      pct:65 },
+    ],
+    fact: "🍎 An apple a day keeps the doctor away! Apples are rich in antioxidants that keep your body healthy.",
+    arFact: "🍎 Apples have natural sugars for quick energy — great for active kids!"
+  },
+  {
+    id: 1, en: "Banana", id_name: "Pisang", emoji: "🍌",
+    color: "#c8a800", lightBg: "#fffde7", cls: "card-banana",
+    nutrients: [
+      { label:"Calories",   value:"105 kcal", pct:42 },
+      { label:"Potassium",  value:"422 mg",   pct:60 },
+      { label:"Fiber",      value:"3.1 g",     pct:44 },
+      { label:"Vitamin B6", value:"20%",       pct:20 },
+    ],
+    fact: "🍌 Bananas are athletes' favorite! They give quick energy and help muscles work better.",
+    arFact: "🍌 Bananas are rich in potassium — great for strong muscles and a healthy heart!"
+  },
+  {
+    id: 2, en: "Carrot", id_name: "Wortel", emoji: "🥕",
+    color: "#f77f00", lightBg: "#fff4e6", cls: "card-carrot",
+    nutrients: [
+      { label:"Calories",   value:"41 kcal",  pct:16 },
+      { label:"Vitamin A",  value:"184%",      pct:100 },
+      { label:"Fiber",      value:"2.8 g",     pct:40 },
+      { label:"Potassium",  value:"320 mg",   pct:46 },
+    ],
+    fact: "🥕 Carrots are SUPER for your eyes! Vitamin A helps you see clearly in the dark.",
+    arFact: "🥕 Carrots contain beta-carotene — it makes your eyes sharper and skin glowing!"
+  },
+  {
+    id: 3, en: "Grape", id_name: "Anggur", emoji: "🍇",
+    color: "#7b2d8b", lightBg: "#f5f0ff", cls: "card-grape",
+    nutrients: [
+      { label:"Calories",   value:"62 kcal",  pct:25 },
+      { label:"Vitamin C",  value:"27%",       pct:27 },
+      { label:"Vitamin K",  value:"28%",       pct:28 },
+      { label:"Antioxidants",value:"High",     pct:85 },
+    ],
+    fact: "🍇 Grapes are tiny but mighty! They contain powerful antioxidants to keep your body strong.",
+    arFact: "🍇 Grapes contain resveratrol — a natural antioxidant that protects your cells!"
+  },
+  {
+    id: 4, en: "Broccoli", id_name: "Brokoli", emoji: "🥦",
+    color: "#2d6a4f", lightBg: "#f0f7ee", cls: "card-broc",
+    nutrients: [
+      { label:"Calories",   value:"55 kcal",  pct:22 },
+      { label:"Vitamin C",  value:"135%",      pct:100 },
+      { label:"Fiber",      value:"5.1 g",     pct:72 },
+      { label:"Calcium",    value:"4%",        pct:4 },
+    ],
+    fact: "🥦 Broccoli is a superfood! It has MORE Vitamin C than an orange — amazing, right?",
+    arFact: "🥦 Broccoli is called 'the crown jewel of vegetables' — packed with vitamins!"
+  },
+];
+
+/* ── Render flashcards ── */
+const grid = document.getElementById('cards-grid');
+foods.forEach(f => {
+  const card = document.createElement('div');
+  card.className = `food-card ${f.cls}`;
+  card.innerHTML = `
+    <div class="card-top">
+      <div class="card-emoji">${f.emoji}</div>
+      <div class="card-marker-badge">Marker ${f.id}</div>
+    </div>
+    <div class="card-body">
+      <div class="card-name-en">${f.en}</div>
+      <div class="card-name-id">/ ${f.id_name}</div>
+      <div class="nut-list">
+        ${f.nutrients.map(n => `
+          <div class="nut-row">
+            <span class="nut-label">${n.label}</span>
+            <div class="nut-bar-wrap">
+              <div class="nut-bar" style="width:${n.pct}%;background:${f.color}"></div>
+            </div>
+            <span class="nut-value">${n.value}</span>
+          </div>
+        `).join('')}
+      </div>
+      <div class="card-fun-fact">${f.fact}</div>
+    </div>
+  `;
+  grid.appendChild(card);
+});
+
+/* ── Render marker chips ── */
+const chips = document.getElementById('marker-chips');
+foods.forEach(f => {
+  chips.innerHTML += `
+    <div class="marker-chip">
+      <div class="idx">${f.id}</div>
+      ${f.emoji} ${f.en}
+    </div>`;
+});
+
+/* ── Tab switching ── */
+function switchTab(tab) {
+  ['cards','ar','how'].forEach((t, i) => {
+    document.querySelectorAll('.tab-btn')[i].classList.toggle('active', t === tab);
+  });
+  document.getElementById('cards-panel').classList.toggle('active', tab === 'cards');
+  document.getElementById('how-panel').classList.toggle('active', tab === 'how');
+  const arPanel = document.getElementById('ar-panel');
+  arPanel.style.display = tab === 'ar' ? 'block' : 'none';
+}
+
+/* ── AR event listeners ── */
+document.addEventListener('DOMContentLoaded', () => {
+  const scene = document.querySelector('a-scene');
+  if (!scene) return;
+
+  scene.addEventListener('arReady', () => {
+    document.getElementById('ar-status').textContent = '✅ Camera ready! Show a flashcard marker';
+  });
+  scene.addEventListener('arError', () => {
+    document.getElementById('ar-status').textContent = '❌ AR failed – check camera permission';
+  });
+
+  foods.forEach(food => {
+    const el = document.getElementById(`target-${food.id}`);
+    if (!el) return;
+    el.addEventListener('targetFound', () => showInfo(food));
+    el.addEventListener('targetLost',  () => hideInfo());
+  });
+});
+
+function showInfo(food) {
+  document.getElementById('ar-status').textContent = `👀 Found: ${food.emoji} ${food.en}!`;
+  const ov = document.getElementById('ar-info');
+  document.getElementById('ov-emoji-wrap').textContent = food.emoji;
+  document.getElementById('ov-emoji-wrap').style.background = food.lightBg;
+  document.getElementById('ov-name').textContent = food.en;
+  document.getElementById('ov-name').style.color = food.color;
+  document.getElementById('ov-id').textContent = '/ ' + food.id_name;
+  document.getElementById('ov-nuts').innerHTML = food.nutrients.map(n => `
+    <div class="ar-nut-chip" style="--chip-color:${food.color}">
+      <div class="label">${n.label}</div>
+      <div class="value">${n.value}</div>
+    </div>`).join('');
+  document.getElementById('ov-fact').textContent = food.arFact;
+  document.getElementById('ov-fact').style.background = food.lightBg;
+  document.getElementById('ov-fact').style.color = food.color;
+  ov.style.display = 'block';
+}
+
+function hideInfo() {
+  document.getElementById('ar-info').style.display = 'none';
+  document.getElementById('ar-status').textContent = '📷 Point camera at a flashcard marker…';
+}
+</script>
+</body>
+</html>
